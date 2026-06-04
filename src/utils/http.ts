@@ -9,6 +9,34 @@ type DeleteCandidate = {
 	readonly record: Record<string, unknown>
 }
 
+type BatchPostFailure = {
+	readonly index: number
+	readonly status: number
+	readonly identifier: string
+	readonly item: JsonValue
+	readonly responseBody: unknown
+}
+
+const extractRecordIdentifier = (item: JsonValue): string => {
+	if (typeof item !== "object" || item === null || Array.isArray(item)) {
+		return "no-id"
+	}
+
+	const record = item as Record<string, unknown>
+	for (const key of ["id", "guid", "code", "name", "externalId"]) {
+		const value = record[key]
+		if (
+			typeof value === "string" ||
+			typeof value === "number" ||
+			typeof value === "bigint"
+		) {
+			return `${key}=${String(value)}`
+		}
+	}
+
+	return "no-id"
+}
+
 const extractDeleteCandidates = (body: unknown): ReadonlyArray<DeleteCandidate> => {
 	const candidateArrays = [
 		body,
@@ -156,16 +184,51 @@ export const postArraySequentially = (
 	token: string,
 	items: ReadonlyArray<JsonValue>
 ) =>
-	Effect.forEach(
-		items,
-		(item, index) =>
-			postWithReporting(url, token, item).pipe(
-				Effect.andThen(() =>
-					Console.log(messages.batchItemDone(index + 1, items.length))
+	Effect.gen(function* () {
+		const failures: Array<BatchPostFailure> = []
+
+		for (const [index, item] of items.entries()) {
+			const result = yield* doPost(url, token, item)
+			yield* Console.log(messages.postReport(url, result.status, result.body))
+
+			if (!result.ok) {
+				failures.push({
+					index: index + 1,
+					status: result.status,
+					identifier: extractRecordIdentifier(item),
+					item,
+					responseBody: result.body
+				})
+				yield* Console.log(
+					messages.batchItemFailed(index + 1, items.length, result.status)
 				)
-			),
-		{ concurrency: 1 }
+				continue
+			}
+
+			yield* Console.log(messages.batchItemDone(index + 1, items.length))
+		}
+
+		if (failures.length > 0) {
+			yield* Console.log(messages.batchFailureSummary(failures.length, items.length))
+			yield* Console.log(messages.batchFailureDetails(failures))
+		}
+	})
+
+export const deleteByIdWithReporting = (
+	collectionUrl: string,
+	token: string,
+	id: string
+) => {
+	const deleteUrl = `${collectionUrl}/${encodeURIComponent(id)}`
+	return requestJson(deleteUrl, {
+		method: "DELETE",
+		headers: { authorization: `Bearer ${token}` }
+	}).pipe(
+		Effect.andThen((result) =>
+			Console.log(messages.deleteByIdReport(deleteUrl, result.status, result.body))
+		)
 	)
+}
 
 export const deleteAllWithReporting = (collectionUrl: string, token: string) =>
 	requestJson(collectionUrl, {

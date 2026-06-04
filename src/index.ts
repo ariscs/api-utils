@@ -31,7 +31,7 @@ const endpointOption = Options.text("endpoint").pipe(
 
 const methodOption = Options.choice(
 	"method",
-	["GET", "POST", "DELETE_ALL"] as const
+	["GET", "POST", "DELETE_ALL", "DELETE_BY_ID"] as const
 ).pipe(
 	Options.withAlias("m"),
 	Options.withDescription("HTTP method or destructive utility action"),
@@ -41,6 +41,10 @@ const methodOption = Options.choice(
 			choices: [
 				{ title: "📥 GET  - Retrieve data", value: "GET" as const },
 				{ title: "📤 POST - Send data", value: "POST" as const },
+				{
+					title: "🗑️  DELETE BY ID - Delete one record by id",
+					value: "DELETE_BY_ID" as const
+				},
 				{
 					title: "🗑️  DELETE-ALL - Delete every record from a test table",
 					value: "DELETE_ALL" as const

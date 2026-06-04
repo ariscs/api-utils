@@ -4,6 +4,7 @@ import { loadEnvFile } from "../utils/env.js"
 import { CliError } from "../utils/cli-error.js"
 import {
 	auth,
+	deleteByIdWithReporting,
 	deleteAllWithReporting,
 	doGet,
 	postArraySequentially,
@@ -20,7 +21,7 @@ import { normalizePathPart, toJson } from "../utils/json.js"
 export interface RunApiCommandOptions {
 	readonly env: "CA" | "US" | "EU"
 	readonly endpoint: Option.Option<string>
-	readonly method: "GET" | "POST" | "DELETE_ALL"
+	readonly method: "GET" | "POST" | "DELETE_ALL" | "DELETE_BY_ID"
 	readonly apiVersion: Option.Option<string>
 }
 
@@ -93,6 +94,14 @@ export const runApiCommand = ({
 			const collectionUrl = `${baseUrl}/${apiPath}/${endpoint}`
 			yield* Console.log(messages.deleteAllStarting(collectionUrl))
 			yield* deleteAllWithReporting(collectionUrl, token)
+			return
+		}
+
+		if (method === "DELETE_BY_ID") {
+			const id = yield* askLineNonEmpty(messages.deleteByIdPrompt)
+			const collectionUrl = `${baseUrl}/${apiPath}/${endpoint}`
+			yield* Console.log(messages.deleteByIdStarting(collectionUrl, id))
+			yield* deleteByIdWithReporting(collectionUrl, token, id)
 			return
 		}
 
