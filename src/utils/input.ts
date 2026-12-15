@@ -1,23 +1,29 @@
-import { Console, Effect } from "effect"
-import * as Readline from "node:readline/promises"
-import { stdin as rlInput, stdout as rlOutput } from "node:process"
+import { Console, Effect, Terminal } from "effect"
 
 import { CliError } from "./cli-error.js"
 import { messages } from "./messages.js"
 
-export const askLine = (question: string): Effect.Effect<string, CliError> =>
-	Effect.acquireUseRelease(
-		Effect.sync(() => Readline.createInterface({ input: rlInput, output: rlOutput })),
-		(rl) =>
-			Effect.tryPromise({
-				try: () => rl.question(question),
-				catch: (error) =>
-					new CliError({ message: `Failed to read input: ${String(error)}` })
-			}).pipe(Effect.map((value) => value.trim())),
-		(rl) => Effect.sync(() => rl.close())
+// Reads go through the Terminal service (provided by NodeServices.layer at
+// bootstrap) so stdin has a single owner alongside the CLI Prompt machinery.
+// Owning node:readline here starved later prompts: each closed interface
+// buffered/discarded stdin and left it ended, hanging the next question.
+export const askLine = (
+	question: string
+): Effect.Effect<string, CliError, Terminal.Terminal> =>
+	Effect.gen(function* () {
+		const terminal = yield* Terminal.Terminal
+		yield* terminal.display(question)
+		const line = yield* terminal.readLine
+		return line.trim()
+	}).pipe(
+		Effect.mapError(
+			(error) => new CliError({ message: `Failed to read input: ${String(error)}` })
+		)
 	)
 
-export const askLineNonEmpty = (question: string): Effect.Effect<string, CliError> =>
+export const askLineNonEmpty = (
+	question: string
+): Effect.Effect<string, CliError, Terminal.Terminal> =>
 	askLine(question).pipe(
 		Effect.andThen((value) =>
 			value.length > 0
@@ -28,7 +34,9 @@ export const askLineNonEmpty = (question: string): Effect.Effect<string, CliErro
 		)
 	)
 
-export const askLineJson = (question: string): Effect.Effect<string, CliError> =>
+export const askLineJson = (
+	question: string
+): Effect.Effect<string, CliError, Terminal.Terminal> =>
 	askLineNonEmpty(question).pipe(
 		Effect.andThen((value) => {
 			try {
@@ -44,7 +52,7 @@ export const askLineJson = (question: string): Effect.Effect<string, CliError> =
 
 export const askForConfirmation = (
 	question: string
-): Effect.Effect<boolean, CliError> =>
+): Effect.Effect<boolean, CliError, Terminal.Terminal> =>
 	askLineNonEmpty(question).pipe(
 		Effect.andThen((value) => {
 			const normalizedValue = value.trim().toLowerCase()
