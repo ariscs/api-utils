@@ -1,5 +1,6 @@
 import { Effect, FileSystem, Option } from "effect"
 
+import type { DetailResolutionFailure } from "./detail-table.js"
 import type { Prompter } from "./prompting.js"
 import { CliError } from "./utils/cli-error.js"
 import { toJson, type JsonObject, type JsonValue } from "./utils/json.js"
@@ -63,4 +64,38 @@ export const resolvePostBody = (
 			onSome: (path) => readBodyFile(path)
 		})
 		return yield* classify(parsed)
+	})
+
+export const readBatchBodyFile = (
+	path: string
+): Effect.Effect<ReadonlyArray<JsonObject>, CliError, FileSystem.FileSystem> =>
+	Effect.gen(function* () {
+		const parsed = yield* readBodyFile(path)
+		const postBody = yield* classify(parsed)
+		if (postBody.kind !== "batch") {
+			return yield* Effect.fail(
+				new CliError({
+					message: `POST_DETAIL_TABLE body file "${path}" must contain a JSON array of detail objects`
+				})
+			)
+		}
+		return postBody.items
+	})
+
+export const writeDetailMissReport = (
+	path: string,
+	failures: ReadonlyArray<DetailResolutionFailure>
+): Effect.Effect<void, CliError, FileSystem.FileSystem> =>
+	Effect.gen(function* () {
+		const fs = yield* FileSystem.FileSystem
+		yield* fs
+			.writeFileString(path, `${JSON.stringify(failures, null, 2)}\n`)
+			.pipe(
+				Effect.mapError(
+					(error) =>
+						new CliError({
+							message: `Unable to write detail miss report "${path}": ${String(error)}`
+						})
+				)
+			)
 	})

@@ -24,16 +24,47 @@ const endpointOption = Flag.String("endpoint").pipe(
 const methodOption = Flag.Literals("method", [
 	"GET",
 	"POST",
+	"POST_DETAIL_TABLE",
 	"DELETE_ALL",
 	"DELETE_BY_ID"
 ] as const).pipe(
 	Flag.withAlias("m"),
-	Flag.withDescription("HTTP method or destructive utility action"),
+	Flag.withDescription(
+		"Action to run (GET, POST, POST_DETAIL_TABLE, DELETE_ALL, DELETE_BY_ID)"
+	),
 	Flag.optional
 )
 
 const bodyFileOption = Flag.String("body-file").pipe(
 	Flag.withDescription("Path to JSON file used as the POST body"),
+	Flag.optional
+)
+
+const headerEndpointOption = Flag.String("header-endpoint").pipe(
+	Flag.withDescription(
+		"Header table API sub-endpoint read by POST_DETAIL_TABLE"
+	),
+	Flag.optional
+)
+
+const matchMappingsOption = Flag.String("match-mappings").pipe(
+	Flag.withDescription(
+		"Comma-separated detailField=headerField mappings (POST_DETAIL_TABLE only)"
+	),
+	Flag.optional
+)
+
+const reportFileOption = Flag.String("report-file").pipe(
+	Flag.withDescription(
+		"Path of the POST_DETAIL_TABLE mismatch report (default ./post-detail-table-misses.json)"
+	),
+	Flag.optional
+)
+
+const headerReferenceFieldOption = Flag.String("header-reference-field").pipe(
+	Flag.withDescription(
+		"Detail field filled with the matched header id (POST_DETAIL_TABLE only)"
+	),
 	Flag.optional
 )
 
@@ -57,10 +88,24 @@ const command = Command.make(
 		endpoint: endpointOption,
 		method: methodOption,
 		apiVersion: apiVersionOption,
-		bodyFile: bodyFileOption
+		bodyFile: bodyFileOption,
+		headerEndpoint: headerEndpointOption,
+		matchMappings: matchMappingsOption,
+		headerReferenceField: headerReferenceFieldOption,
+		reportFile: reportFileOption
 	},
-	({ env, endpoint, method, apiVersion, bodyFile }) =>
-		runApiCommand({ env, endpoint, method, apiVersion, bodyFile })
+	({ env, endpoint, method, apiVersion, bodyFile, headerEndpoint, matchMappings, headerReferenceField, reportFile }) =>
+		runApiCommand({
+			env,
+			endpoint,
+			method,
+			apiVersion,
+			bodyFile,
+			headerEndpoint,
+			matchMappings,
+			headerReferenceField,
+			reportFile
+		})
 )
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, test } from "node:test"
+import { describe, test } from "vitest"
 import { Cause, Effect, Exit, Option } from "effect"
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 

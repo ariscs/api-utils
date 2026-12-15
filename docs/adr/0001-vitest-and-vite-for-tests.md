@@ -1,0 +1,3 @@
+# Use Vitest (and Vite) for tests only
+
+Tests now run under Vitest 5 with Vite 8 as its peer dependency, in the Node test runtime, instead of the built-in `node:test` runner. We accept the extra Vite-sized devDependency because it removes the `tsc` → `dist-test` precompile step (with watch mode) and positions the repo for a possible future monorepo with a Vite-based documentation site, where a root Vite serves both; the built-in runner was rejected despite needing no new dependencies. The production build is deliberately unchanged: `tsc` with NodeNext settings still emits `dist/`, and the CLI entrypoint is untouched.

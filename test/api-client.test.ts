@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { describe, test } from "node:test"
+import { describe, test } from "vitest"
 import { Cause, Console, Effect, Exit, Option } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
@@ -203,7 +203,7 @@ describe("get", () => {
 
 		assert.equal(requests[1]?.method, "GET")
 		assert.equal(requests[1]?.url, "https://example.edu/api/students")
-		assert.equal(requests[1]?.headers["accept"], undefined)
+		assert.equal(requests[1]?.headers["accept"], "application/json")
 		assert.equal(requests[1]?.headers["content-type"], undefined)
 	})
 
@@ -233,6 +233,183 @@ describe("get", () => {
 		)
 
 		assert.equal(requests[1]?.url, "https://example.edu/api/students")
+	})
+})
+
+describe("getByCriteria", () => {
+	test("encodes criteria as the sole query parameter and returns enveloped records", async () => {
+		const records = [
+			{ id: 42, termCode: "2026FA", courseCode: "MATH101" },
+			{ id: 7, termCode: "2026FA", courseCode: "BIO100" }
+		]
+		const { requests, run } = setup(
+			withAuth(() => ({ status: 200, body: { data: records } }))
+		)
+
+		const result = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA", courseCode: "MATH101" },
+					Option.none()
+				)
+			})
+		)
+
+		const criteria = { termCode: "2026FA", courseCode: "MATH101" }
+		assert.equal(requests[1]?.method, "GET")
+		assert.equal(
+			requests[1]?.url,
+			`https://example.edu/api/terms?criteria=${encodeURIComponent(JSON.stringify(criteria))}`
+		)
+		assert.equal(requests[1]?.headers["accept"], "application/json")
+		assert.deepEqual(result, records)
+	})
+
+	test("sends vendor media headers with a version and accepts a top-level array", async () => {
+		const { requests, run } = setup(withAuth(() => ({ status: 200, body: [{ id: 1 }] })))
+
+		const result = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.some("16")
+				)
+			})
+		)
+
+		const media = "application/vnd.hedtech.integration.v16+json"
+		assert.equal(requests[1]?.headers["accept"], media)
+		assert.equal(requests[1]?.headers["content-type"], media)
+		assert.deepEqual(result, [{ id: 1 }])
+	})
+
+	test("empty items array does not mask a populated data array", async () => {
+		const { run } = setup(
+			withAuth(() => ({
+				status: 200,
+				body: { items: [], data: [{ id: 9 }] }
+			}))
+		)
+
+		const result = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.none()
+				)
+			})
+		)
+
+		assert.deepEqual(result, [{ id: 9 }])
+	})
+
+	test("bare object body yields no records", async () => {
+		const { run } = setup(withAuth(() => ({ status: 200, body: { id: 1 } })))
+
+		const result = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.none()
+				)
+			})
+		)
+
+		assert.deepEqual(result, [])
+	})
+
+	test("fails with status on non-2xx response", async () => {
+		const { runExit } = setup(
+			withAuth(() => ({ status: 500, body: { error: "down" } }))
+		)
+
+		const exit = await runExit((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.none()
+				)
+			})
+		)
+
+		assert.equal(
+			failureMessage(exit),
+			'Failed to load headers for criteria lookup. Status 500: {"error":"down"}'
+		)
+	})
+
+	test("re-authenticates and retries once after a 401", async () => {
+		let criteriaAttempts = 0
+		const { requests, run } = setup(
+			withAuth((request) => {
+				if (request.url.includes("/api/terms?criteria=")) {
+					criteriaAttempts++
+					return criteriaAttempts === 1
+						? { status: 401, body: { error: "expired" } }
+						: { status: 200, body: [{ id: 42, termCode: "2026FA" }] }
+				}
+				return { status: 200, body: null }
+			})
+		)
+
+		const result = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.none()
+				)
+			})
+		)
+
+		assert.deepEqual(result, [{ id: 42, termCode: "2026FA" }])
+		assert.equal(criteriaAttempts, 2)
+		assert.equal(
+			requests.filter((r) => r.url.includes("?expirationMinutes=10")).length,
+			2
+		)
+		assert.equal(requests[1]?.url, requests[3]?.url)
+	})
+
+	test("fails when the retried criteria request is still 401", async () => {
+		let criteriaAttempts = 0
+		const { runExit } = setup(
+			withAuth((request) => {
+				if (request.url.includes("/api/terms?criteria=")) {
+					criteriaAttempts++
+					return { status: 401, body: { error: "down" } }
+				}
+				return { status: 200, body: null }
+			})
+		)
+
+		const exit = await runExit((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.getByCriteria(
+					"terms",
+					{ termCode: "2026FA" },
+					Option.none()
+				)
+			})
+		)
+
+		assert.equal(criteriaAttempts, 2)
+		assert.equal(
+			failureMessage(exit),
+			'Failed to load headers for criteria lookup. Status 401: {"error":"down"}'
+		)
 	})
 })
 
@@ -295,6 +472,36 @@ describe("post", () => {
 		assert.equal(outcome.failures[0]?.status, 500)
 		assert.equal(outcome.failures[0]?.identifier, "code=B")
 	})
+
+	test("postBatch re-authenticates and retries an item once after a 401", async () => {
+		let postAttempts = 0
+		const { requests, run } = setup(
+			withAuth((request) => {
+				if (request.method === "POST") {
+					postAttempts++
+					return postAttempts === 1
+						? { status: 401, body: { error: "expired" } }
+						: { status: 201, body: { id: 1 } }
+				}
+				return { status: 200, body: null }
+			})
+		)
+
+		const outcome = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.postBatch("students", [{ code: "A" }, { code: "B" }])
+			})
+		)
+
+		assert.equal(outcome.total, 2)
+		assert.deepEqual(outcome.failures, [])
+		assert.equal(postAttempts, 3)
+		assert.equal(
+			requests.filter((r) => r.url.includes("?expirationMinutes=10")).length,
+			2
+		)
+	})
 })
 
 describe("deleteById", () => {
@@ -313,6 +520,7 @@ describe("deleteById", () => {
 			requests[1]?.url,
 			"https://example.edu/api/students/a%2Fb"
 		)
+		assert.equal(requests[1]?.headers["accept"], "application/json")
 	})
 })
 
@@ -346,6 +554,8 @@ describe("deleteAll", () => {
 		)
 		assert.equal(outcome.deleted, 2)
 		assert.equal(outcome.skipped.length, 0)
+		assert.equal(requests[1]?.headers["accept"], "application/json", "load GET")
+		assert.equal(deletes[0]?.headers["accept"], "application/json", "delete")
 	})
 
 	test("no records yields an empty outcome and sends no deletes", async () => {

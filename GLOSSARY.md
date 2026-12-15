@@ -15,3 +15,19 @@ _Avoid_: env, target
 **Configuration**:
 The validated settings for one **Environment**: base URL, auth path, API path, and key.
 _Avoid_: env file, raw env values
+
+**Header**:
+A parent record in the header table that a **Detail** can reference.
+_Avoid_: master record, header table api
+
+**Detail**:
+A child record created in the detail table that references one **Header** through its **Header reference field**.
+_Avoid_: detail row, child record
+
+**Match mapping**:
+A pairing of one **Detail** field with the corresponding **Header** field whose equal values identify the **Header** a **Detail** references.
+_Avoid_: match fields, sort fields, join fields
+
+**Header reference field**:
+The field on a **Detail** that holds the referenced **Header**'s id.
+_Avoid_: key field

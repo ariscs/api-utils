@@ -2,7 +2,7 @@ import { Console, Effect, Option, Ref, Result } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import { CliError } from "./utils/cli-error.js"
-import { type JsonValue } from "./utils/json.js"
+import { type JsonObject, type JsonValue } from "./utils/json.js"
 import { messages } from "./utils/messages.js"
 
 export interface ApiClientConfig {
@@ -18,6 +18,11 @@ export interface ApiClient {
 		endpoint: string,
 		version: Option.Option<string>
 	) => Effect.Effect<void, CliError>
+	readonly getByCriteria: (
+		endpoint: string,
+		criteria: JsonObject,
+		version: Option.Option<string>
+	) => Effect.Effect<ReadonlyArray<JsonObject>, CliError>
 	readonly post: (
 		endpoint: string,
 		body: JsonValue
@@ -93,24 +98,40 @@ const extractRecordIdentifier = (item: JsonValue): string => {
 	return "no-id"
 }
 
-const extractDeleteCandidates = (body: unknown): ReadonlyArray<DeleteCandidate> => {
-	const candidateArrays = [
-		body,
-		typeof body === "object" && body !== null
-			? (body as Record<string, unknown>).items
-			: undefined,
-		typeof body === "object" && body !== null
-			? (body as Record<string, unknown>).data
-			: undefined,
-		typeof body === "object" && body !== null
-			? (body as Record<string, unknown>).results
-			: undefined,
-		typeof body === "object" && body !== null
-			? (body as Record<string, unknown>).records
-			: undefined
-	]
+const candidateArrays = (body: unknown): ReadonlyArray<unknown> => [
+	body,
+	typeof body === "object" && body !== null
+		? (body as Record<string, unknown>).items
+		: undefined,
+	typeof body === "object" && body !== null
+		? (body as Record<string, unknown>).data
+		: undefined,
+	typeof body === "object" && body !== null
+		? (body as Record<string, unknown>).results
+		: undefined,
+	typeof body === "object" && body !== null
+		? (body as Record<string, unknown>).records
+		: undefined
+]
 
-	for (const candidate of candidateArrays) {
+const isPlainRecord = (item: unknown): item is Record<string, unknown> =>
+	typeof item === "object" && item !== null && !Array.isArray(item)
+
+const extractRecordObjects = (body: unknown): ReadonlyArray<JsonObject> => {
+	for (const candidate of candidateArrays(body)) {
+		if (!Array.isArray(candidate)) {
+			continue
+		}
+		const objects = candidate.filter(isPlainRecord)
+		if (objects.length > 0) {
+			return objects as ReadonlyArray<JsonObject>
+		}
+	}
+	return []
+}
+
+const extractDeleteCandidates = (body: unknown): ReadonlyArray<DeleteCandidate> => {
+	for (const candidate of candidateArrays(body)) {
 		if (!Array.isArray(candidate)) {
 			continue
 		}
@@ -183,6 +204,22 @@ export const makeApiClient = (
 
 		const bearer = (token: string) => ({ authorization: `Bearer ${token}` })
 
+		const versionedHeaders = (
+			token: string,
+			version: Option.Option<string>
+		): Record<string, string> =>
+			Option.match(version, {
+				onNone: () => ({ ...bearer(token), accept: "application/json" }),
+				onSome: (value) => {
+					const mediaType = makeVersionedMediaType(normalizePathPart(value))
+					return {
+						...bearer(token),
+						accept: mediaType,
+						"content-type": mediaType
+					}
+				}
+			})
+
 		const requestJson = (
 			url: string,
 			request: HttpClientRequest.HttpClientRequest
@@ -248,35 +285,60 @@ export const makeApiClient = (
 				const url = yield* collectionUrl(endpoint)
 				const token = yield* requireToken()
 				yield* Console.log(messages.fetching(url))
-				const headers = Option.match(version, {
-					onNone: () => bearer(token),
-					onSome: (value) => {
-						const mediaType = makeVersionedMediaType(normalizePathPart(value))
-						return {
-							...bearer(token),
-							accept: mediaType,
-							"content-type": mediaType
-						}
-					}
-				})
 				const result = yield* requestJson(
 					url,
-					HttpClientRequest.get(url, { headers })
+					HttpClientRequest.get(url, { headers: versionedHeaders(token, version) })
 				)
 				yield* Console.log(messages.getReport(url, result.status, result.body))
 			})
 
+		const getByCriteria: ApiClient["getByCriteria"] = (
+			endpoint,
+			criteria,
+			version
+		) =>
+			Effect.gen(function* () {
+				const url = yield* collectionUrl(endpoint)
+				const firstToken = yield* requireToken()
+				const criteriaUrl = `${url}?criteria=${encodeURIComponent(JSON.stringify(criteria))}`
+				const requestFor = (token: string) =>
+					HttpClientRequest.get(criteriaUrl, {
+						headers: versionedHeaders(token, version)
+					})
+				let result = yield* requestJson(criteriaUrl, requestFor(firstToken))
+				if (result.status === 401) {
+					yield* authenticate
+					const freshToken = yield* requireToken()
+					result = yield* requestJson(criteriaUrl, requestFor(freshToken))
+				}
+				if (!result.ok) {
+					return yield* Effect.fail(
+						new CliError({
+							message: `Failed to load headers for criteria lookup. Status ${result.status}: ${JSON.stringify(result.body)}`
+						})
+					)
+				}
+				return extractRecordObjects(result.body)
+			})
+
 		const doPost = (url: string, token: string, body: JsonValue) =>
-			requestJson(
-				url,
-				HttpClientRequest.post(url, {
-					headers: {
-						...bearer(token),
-						accept: "application/json",
-						"content-type": "application/json"
-					}
-				}).pipe(HttpClientRequest.bodyJsonUnsafe(body))
-			)
+			Effect.gen(function* () {
+				const requestFor = (requestToken: string) =>
+					HttpClientRequest.post(url, {
+						headers: {
+							...bearer(requestToken),
+							accept: "application/json",
+							"content-type": "application/json"
+						}
+					}).pipe(HttpClientRequest.bodyJsonUnsafe(body))
+				let result = yield* requestJson(url, requestFor(token))
+				if (result.status === 401) {
+					yield* authenticate
+					const freshToken = yield* requireToken()
+					result = yield* requestJson(url, requestFor(freshToken))
+				}
+				return result
+			})
 
 		const post: ApiClient["post"] = (endpoint, body) =>
 			Effect.gen(function* () {
@@ -327,7 +389,9 @@ export const makeApiClient = (
 				yield* Console.log(messages.deleteByIdStarting(url, id))
 				const result = yield* requestJson(
 					deleteUrl,
-					HttpClientRequest.make("DELETE")(deleteUrl, { headers: bearer(token) })
+					HttpClientRequest.make("DELETE")(deleteUrl, {
+						headers: { ...bearer(token), accept: "application/json" }
+					})
 				)
 				yield* Console.log(
 					messages.deleteByIdReport(deleteUrl, result.status, result.body)
@@ -342,7 +406,9 @@ export const makeApiClient = (
 
 				const result = yield* requestJson(
 					collection,
-					HttpClientRequest.get(collection, { headers: bearer(token) })
+					HttpClientRequest.get(collection, {
+						headers: versionedHeaders(token, Option.none())
+					})
 				)
 				if (!result.ok) {
 					return yield* Effect.fail(
@@ -369,7 +435,9 @@ export const makeApiClient = (
 					const deleteResult = yield* Effect.result(
 						requestJson(
 							deleteUrl,
-							HttpClientRequest.make("DELETE")(deleteUrl, { headers: bearer(token) })
+							HttpClientRequest.make("DELETE")(deleteUrl, {
+								headers: { ...bearer(token), accept: "application/json" }
+							})
 						)
 					)
 
@@ -407,5 +475,5 @@ export const makeApiClient = (
 				return { deleted: successful, skipped }
 			})
 
-		return { authenticate, get, post, postBatch, deleteById, deleteAll }
+		return { authenticate, get, getByCriteria, post, postBatch, deleteById, deleteAll }
 	})

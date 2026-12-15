@@ -8,14 +8,18 @@
 		"start": "node dist/index.js",
 		"cli": "yarn run build && yarn run start",
 		"wizard": "yarn run build && yarn node dist/index.js --wizard",
-		"test": "tsc -p tsconfig.test.json && node --test dist-test/test/api-client.test.js dist-test/test/config.test.js dist-test/test/prompting.test.js dist-test/test/body.test.js"
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"typecheck": "tsc -p tsconfig.test.json --noEmit"
 	},
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
 	"devDependencies": {
 		"@types/node": "^24.6.1",
-		"typescript": "^6.0.2"
+		"typescript": "^6.0.2",
+		"vite": "^8.4.3",
+		"vitest": "^5.1.2"
 	},
 	"dependencies": {
 		"@effect/platform-node": "^4.2.1",

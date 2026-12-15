@@ -6,6 +6,11 @@ export const messages = {
 	endpointPrompt: "🛣️  API sub-endpoint (after /api): ",
 	deleteByIdPrompt: "🆔 Record id to delete: ",
 	bodyPrompt: "🧾 POST body (valid JSON): ",
+	bodyFilePathPrompt: "🧾 Body JSON file path: ",
+	headerEndpointPrompt: "🛣️  Header API sub-endpoint (after /api): ",
+	matchMappingsPrompt: "🔗 Match mappings (detailField=headerField, …): ",
+	invalidInput: (reason: string) => `⚠️ ${reason}`,
+	headerReferenceFieldPrompt: "🆔 Header reference field: ",
 	confirmationInvalid: "⚠️ Please answer yes or no.",
 	emptyValue: "⚠️ Value cannot be empty.",
 	invalidJson: "⚠️ Invalid JSON, try again.",
@@ -49,5 +54,11 @@ export const messages = {
 	batchFailureSummary: (failed: number, total: number) =>
 		`\n⚠️ Batch POST finished with ${failed} failed record(s) out of ${total}.`,
 	batchFailureDetails: (items: ReadonlyArray<BatchPostFailure>) =>
-		`\n⚠️ Failed records:\n${JSON.stringify(items, null, 2)}`
+		`\n⚠️ Failed records:\n${JSON.stringify(items, null, 2)}`,
+	detailResolvingStart: (details: number, queries: number) =>
+		`\n🔗 Resolving header for ${details} detail object(s) (${queries} distinct header quer${queries === 1 ? "y" : "ies"})...`,
+	detailLookupProgress: (index: number, total: number, summary: string, matched: number) =>
+		`🔗 [${index}/${total}] ${summary} -> ${matched} matching header(s)`,
+	detailMissSummary: (count: number, path: string) =>
+		`\n⚠️ ${count} detail object(s) could not be resolved; nothing was posted for them. Report written to ${path}.`
 } as const
