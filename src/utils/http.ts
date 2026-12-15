@@ -1,4 +1,4 @@
-import { Console, Effect, Option } from "effect"
+import { Console, Effect, Option, Result } from "effect"
 
 import { CliError } from "./cli-error.js"
 import { safeParseJson, type JsonValue } from "./json.js"
@@ -258,25 +258,25 @@ export const deleteAllWithReporting = (collectionUrl: string, token: string) =>
 						messages.deleteAllProgress(index + 1, candidates.length, candidate.id)
 					)
 
-					const deleteResult = yield* Effect.either(
+					const deleteResult = yield* Effect.result(
 						requestJson(`${collectionUrl}/${encodeURIComponent(candidate.id)}`, {
 							method: "DELETE",
 							headers: { authorization: `Bearer ${token}` }
 						})
 					)
 
-					if (deleteResult._tag === "Left") {
+					if (Result.isFailure(deleteResult)) {
 						skipped.push({
 							...candidate.record,
-							reason: deleteResult.left.message
+							reason: deleteResult.failure.message
 						})
 						yield* Console.log(
-							messages.deleteAllItemSkipped(candidate.id, deleteResult.left.message)
+							messages.deleteAllItemSkipped(candidate.id, deleteResult.failure.message)
 						)
 						continue
 					}
 
-					const response = deleteResult.right
+					const response = deleteResult.success
 					if (!response.ok) {
 						const reason = `HTTP ${response.status}`
 						skipped.push({
