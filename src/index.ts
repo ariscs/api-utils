@@ -1,27 +1,18 @@
-import { Command, Flag, Prompt } from "effect/cli"
+import { Command, Flag } from "effect/cli"
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient"
 import { Effect } from "effect"
 import { runApiCommand } from "./functions/run-api-command.js"
-import { messages } from "./utils/messages.js"
 
 // ---------------------------------------------------------------------------
-// CLI options  (required ones carry interactive Prompt fallbacks)
+// CLI options  (missing values are prompted for inside the handler)
 // ---------------------------------------------------------------------------
 
 const envOption = Flag.Literals("env", ["CA", "US", "EU"] as const).pipe(
 	Flag.withAlias("e"),
 	Flag.withDescription("Target environment (CA | US | EU)"),
-	Flag.withFallbackPrompt(
-		Prompt.Select({
-			message: messages.envSelect,
-			choices: [
-				{ title: "Canada        (CA)", value: "CA" as const },
-				{ title: "United States (US)", value: "US" as const },
-				{ title: "Europe        (EU)", value: "EU" as const }
-			]
-		})
-	)
+	Flag.optional
 )
 
 const endpointOption = Flag.String("endpoint").pipe(
@@ -38,23 +29,12 @@ const methodOption = Flag.Literals("method", [
 ] as const).pipe(
 	Flag.withAlias("m"),
 	Flag.withDescription("HTTP method or destructive utility action"),
-	Flag.withFallbackPrompt(
-		Prompt.Select({
-			message: messages.methodSelect,
-			choices: [
-				{ title: "📥 GET  - Retrieve data", value: "GET" as const },
-				{ title: "📤 POST - Send data", value: "POST" as const },
-				{
-					title: "🗑️  DELETE BY ID - Delete one record by id",
-					value: "DELETE_BY_ID" as const
-				},
-				{
-					title: "🗑️  DELETE-ALL - Delete every record from a test table",
-					value: "DELETE_ALL" as const
-				}
-			]
-		})
-	)
+	Flag.optional
+)
+
+const bodyFileOption = Flag.String("body-file").pipe(
+	Flag.withDescription("Path to JSON file used as the POST body"),
+	Flag.optional
 )
 
 // version is optional; when provided it is used to build the GET media type.
@@ -76,10 +56,11 @@ const command = Command.make(
 		env: envOption,
 		endpoint: endpointOption,
 		method: methodOption,
-		apiVersion: apiVersionOption
+		apiVersion: apiVersionOption,
+		bodyFile: bodyFileOption
 	},
-	({ env, endpoint, method, apiVersion }) =>
-		runApiCommand({ env, endpoint, method, apiVersion })
+	({ env, endpoint, method, apiVersion, bodyFile }) =>
+		runApiCommand({ env, endpoint, method, apiVersion, bodyFile })
 )
 
 // ---------------------------------------------------------------------------
@@ -88,5 +69,6 @@ const command = Command.make(
 
 Command.run(command, { version: "1.0.0" }).pipe(
 	Effect.provide(NodeServices.layer),
+	Effect.provide(NodeHttpClient.layerUndici),
 	NodeRuntime.runMain
 )

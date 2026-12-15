@@ -8,7 +8,7 @@
 		"start": "node dist/index.js",
 		"cli": "yarn run build && yarn run start",
 		"wizard": "yarn run build && yarn node dist/index.js --wizard",
-		"test": "echo \"Error: no test specified\" && exit 1"
+		"test": "tsc -p tsconfig.test.json && node --test dist-test/test/api-client.test.js dist-test/test/config.test.js dist-test/test/prompting.test.js dist-test/test/body.test.js"
 	},
 	"keywords": [],
 	"author": "",

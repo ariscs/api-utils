@@ -1,3 +1,5 @@
+import type { BatchPostFailure, SkippedRecord } from "../api-client.js"
+
 export const messages = {
 	envSelect: "🌍 Choose environment:",
 	methodSelect: "🧭 HTTP method:",
@@ -32,7 +34,7 @@ export const messages = {
 		`⚠️ Skipped record ${id}: ${reason}`,
 	deleteAllSummary: (successful: number, skipped: number) =>
 		`\n🧾 Delete-all complete. Successful deletions: ${successful}. Skipped: ${skipped}.`,
-	deleteAllSkippedList: (items: ReadonlyArray<unknown>) =>
+	deleteAllSkippedList: (items: ReadonlyArray<SkippedRecord>) =>
 		`\n⚠️ Skipped objects:\n${JSON.stringify(items, null, 2)}`,
 	error: (message: string) => `\n❌ Error: ${message}`,
 	getReport: (url: string, status: number, body: unknown) =>
@@ -46,6 +48,6 @@ export const messages = {
 		`❌ [${index}/${total}] Failed (status ${status})`,
 	batchFailureSummary: (failed: number, total: number) =>
 		`\n⚠️ Batch POST finished with ${failed} failed record(s) out of ${total}.`,
-	batchFailureDetails: (items: ReadonlyArray<unknown>) =>
+	batchFailureDetails: (items: ReadonlyArray<BatchPostFailure>) =>
 		`\n⚠️ Failed records:\n${JSON.stringify(items, null, 2)}`
 } as const

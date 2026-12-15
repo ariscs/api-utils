@@ -8,7 +8,7 @@ Use this CLI to:
 
 - Authenticate against target environment using API key from `.env`
 - Run `GET` requests
-- Run `POST` requests with JSON body (single object or array batch)
+- Run `POST` requests with JSON body (single object or array batch) — pasted at the prompt, or loaded from a file with `--body-file`
 - Delete one record by id
 - Delete all records from test table with double confirmation
 
@@ -72,7 +72,7 @@ Same flow, starts with interactive prompts.
 Executable command name: `effect-api-cli`
 
 ```bash
-node dist/index.js --env <CA|US|EU> --method <GET|POST|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>]
+node dist/index.js --env <CA|US|EU> --method <GET|POST|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>] [--body-file <path>]
 ```
 
 Options:
@@ -81,6 +81,7 @@ Options:
 - `--method`, `-m`: action (`GET`, `POST`, `DELETE_BY_ID`, `DELETE_ALL`)
 - `--endpoint`, `-p`: sub-endpoint after `/api` (or custom `API` value)
 - `--api-version`, `-V`: optional version used only for `GET` vendor media type
+- `--body-file`: path to a JSON file used as the `POST` body (POST only; without it, the body is prompted for)
 
 If required value missing, CLI prompts interactively.
 
@@ -128,28 +129,72 @@ yarn run cli -- --env US --method GET --endpoint students --api-version 16
 1. Choose env.
 2. Choose `POST`.
 3. Enter endpoint if not passed.
-4. Enter JSON body in prompt.
+4. Provide the JSON body, one of two ways:
+   - at the prompt (step 4 below), or
+   - from a file with `--body-file` (no body prompt).
 
-Body rules:
+Body rules (same for both sources):
 
 - Must be valid JSON.
 - Object body: one `POST` request.
 - Array body: sequential `POST` per item.
 - Array items must be plain objects.
 
-Example single object:
+Batch mode prints per-item status plus failure summary with identifiers (`id`, `guid`, `code`, `name`, `externalId` when present).
+
+### POST body at the prompt
+
+The prompt reads a **single line** only, so it suits small one-line bodies. A multi-line/pretty-printed paste is consumed line by line and will not parse — use `--body-file` for those.
+
+```bash
+yarn run cli -- --env CA --method POST --endpoint students
+```
+
+Then paste one line at the `🧾 POST body` prompt, e.g.:
 
 ```json
 {"name":"Demo Student","code":"D001"}
 ```
 
-Example array batch:
+Invalid JSON at the prompt re-asks; an array containing a non-object fails immediately.
+
+### POST body from a file (`--body-file`)
+
+Recommended for large or formatted payloads. The file may span many lines; it is read after authentication and before any `POST` is sent. Paths are relative to the directory you run the command from.
+
+Sample single-object file, `payload.json`:
 
 ```json
-[{"code":"A100","name":"One"},{"code":"A101","name":"Two"}]
+{
+  "name": "Demo Student",
+  "code": "D001"
+}
 ```
 
-Batch mode prints per-item status plus failure summary with identifiers (`id`, `guid`, `code`, `name`, `externalId` when present).
+```bash
+yarn run cli -- --env CA --method POST --endpoint students --body-file ./payload.json
+```
+
+Sample batch file, `payload.json`:
+
+```json
+[
+  { "code": "A100", "name": "One" },
+  { "code": "A101", "name": "Two" }
+]
+```
+
+```bash
+yarn run cli -- --env CA --method POST --endpoint students --body-file ./payload.json
+```
+
+Notes:
+
+- `--body-file` is POST-only. With any other method the CLI fails before authenticating.
+- File errors are terminal (no fallback to the prompt): fix the file and re-run.
+  - Missing/unreadable: `Unable to read body file "<path>": ...`
+  - Invalid or empty JSON: `Invalid JSON in body file "<path>": ...`
+  - Array with a non-object item: `Array body: each element must be a plain JSON object`
 
 ## Workflow: DELETE by ID
 
@@ -199,7 +244,9 @@ Common errors:
 - Missing `.env`
 - Missing `KEY`
 - Missing env URL (`CA`, `US`, `EU`)
-- Invalid JSON body
+- Invalid JSON body (prompt re-asks; `--body-file` content fails immediately)
+- `Unable to read body file` / `Invalid JSON in body file` (`--body-file` path/content problems)
+- `--body-file` used with a non-POST method
 - Auth response without token
 - Non-2xx auth response
 
@@ -249,3 +296,17 @@ Auth fails with status code:
 `Invalid JSON body`:
 
 - Paste strict JSON (double quotes, no trailing commas).
+- The prompt is single-line only — for multi-line or large bodies, save to a file and pass `--body-file`.
+
+`Unable to read body file "<path>"`:
+
+- Confirm the path exists and is readable; relative paths resolve against the directory you run the command from.
+
+`Invalid JSON in body file "<path>"`:
+
+- Fix the file (strict JSON: double quotes, no trailing commas or comments; empty files count as invalid) and re-run. There is no prompt fallback for file errors.
+- `--body-file` is read after authentication, so auth errors surface before file errors.
+
+`--body-file is only supported for POST`:
+
+- Remove `--body-file`, or use `--method POST`.

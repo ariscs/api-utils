@@ -1,58 +1,80 @@
-import { Console, Effect, Option } from "effect"
+import { Console, Effect, Option, Terminal } from "effect"
+import { Prompt } from "effect/cli"
 
-import { loadEnvFile } from "../utils/env.js"
+import { makeApiClient } from "../api-client.js"
+import { resolvePostBody } from "../body.js"
+import { loadConfig, type TargetEnvironment } from "../config.js"
+import { makePrompter } from "../prompting.js"
 import { CliError } from "../utils/cli-error.js"
-import {
-	auth,
-	deleteByIdWithReporting,
-	deleteAllWithReporting,
-	doGet,
-	postArraySequentially,
-	postWithReporting
-} from "../utils/http.js"
-import {
-	askForConfirmation,
-	askLineJson,
-	askLineNonEmpty
-} from "../utils/input.js"
 import { messages } from "../utils/messages.js"
-import { normalizePathPart, toJson } from "../utils/json.js"
+
+const envPrompt = Prompt.Select({
+	message: messages.envSelect,
+	choices: [
+		{ title: "Canada        (CA)", value: "CA" as const },
+		{ title: "United States (US)", value: "US" as const },
+		{ title: "Europe        (EU)", value: "EU" as const }
+	]
+})
+
+const methodPrompt = Prompt.Select({
+	message: messages.methodSelect,
+	choices: [
+		{ title: "📥 GET  - Retrieve data", value: "GET" as const },
+		{ title: "📤 POST - Send data", value: "POST" as const },
+		{
+			title: "🗑️  DELETE BY ID - Delete one record by id",
+			value: "DELETE_BY_ID" as const
+		},
+		{
+			title: "🗑️  DELETE-ALL - Delete every record from a test table",
+			value: "DELETE_ALL" as const
+		}
+	]
+})
+
+type Method = "GET" | "POST" | "DELETE_ALL" | "DELETE_BY_ID"
 
 export interface RunApiCommandOptions {
-	readonly env: "CA" | "US" | "EU"
+	readonly env: Option.Option<TargetEnvironment>
 	readonly endpoint: Option.Option<string>
-	readonly method: "GET" | "POST" | "DELETE_ALL" | "DELETE_BY_ID"
+	readonly method: Option.Option<Method>
 	readonly apiVersion: Option.Option<string>
+	readonly bodyFile: Option.Option<string>
 }
 
 export const runApiCommand = ({
-	env,
+	env: envOption,
 	endpoint: endpointOption,
-	method,
-	apiVersion
+	method: methodOption,
+	apiVersion,
+	bodyFile
 }: RunApiCommandOptions) =>
 	Effect.gen(function* () {
-		const envVars = yield* loadEnvFile
+		const terminal = yield* Terminal.Terminal
+		const prompter = makePrompter(terminal)
 
-		const baseUrl = envVars[env]
-		if (!baseUrl) {
+		const env = yield* Option.match(envOption, {
+			onNone: () => prompter.runSelect(envPrompt),
+			onSome: (value) => Effect.succeed(value)
+		})
+		const config = yield* loadConfig(env)
+
+		const method = yield* Option.match(methodOption, {
+			onNone: () => prompter.runSelect(methodPrompt),
+			onSome: (value) => Effect.succeed(value)
+		})
+
+		if (Option.isSome(bodyFile) && method !== "POST") {
 			return yield* Effect.fail(
 				new CliError({
-					message: `No URL defined for environment "${env}" in .env`
+					message: `--body-file is only supported for POST (got ${method})`
 				})
 			)
 		}
 
-		const authPath = envVars.AUTH ?? "/auth"
-		const apiPath = normalizePathPart(envVars.API ?? "api")
-		const key = envVars.KEY
-
-		if (!key) {
-			return yield* Effect.fail(new CliError({ message: "Missing KEY in .env" }))
-		}
-
 		if (method === "DELETE_ALL") {
-			const deleteConfirmed = yield* askForConfirmation(
+			const deleteConfirmed = yield* prompter.askForConfirmation(
 				messages.deleteAllFirstConfirmation
 			)
 			if (!deleteConfirmed) {
@@ -61,29 +83,23 @@ export const runApiCommand = ({
 			}
 		}
 
-		const endpointRaw = yield* Option.match(endpointOption, {
-			onNone: () => askLineNonEmpty(messages.endpointPrompt),
+		const endpoint = yield* Option.match(endpointOption, {
+			onNone: () => prompter.askLineNonEmpty(messages.endpointPrompt),
 			onSome: (value) => Effect.succeed(value)
 		})
-		const endpoint = normalizePathPart(endpointRaw)
 
-		yield* Console.log(messages.authenticating(baseUrl))
-		const token = yield* auth(baseUrl, authPath, key)
+		yield* Console.log(messages.authenticating(config.baseUrl))
+		const client = yield* makeApiClient(config)
+		yield* client.authenticate
 		yield* Console.log(messages.authSuccess)
 
 		if (method === "GET") {
-			const version = yield* Option.match(apiVersion, {
-				onNone: () => Effect.succeed(Option.none<string>()),
-				onSome: (value) => Effect.succeed(Option.some(normalizePathPart(value)))
-			})
-			const getUrl = `${baseUrl}/${apiPath}/${endpoint}`
-			yield* Console.log(messages.fetching(getUrl))
-			yield* doGet(getUrl, token, version)
+			yield* client.get(endpoint, apiVersion)
 			return
 		}
 
 		if (method === "DELETE_ALL") {
-			const endpointConfirmed = yield* askForConfirmation(
+			const endpointConfirmed = yield* prompter.askForConfirmation(
 				messages.deleteAllEndpointConfirmation(endpoint)
 			)
 			if (!endpointConfirmed) {
@@ -91,49 +107,41 @@ export const runApiCommand = ({
 				return
 			}
 
-			const collectionUrl = `${baseUrl}/${apiPath}/${endpoint}`
-			yield* Console.log(messages.deleteAllStarting(collectionUrl))
-			yield* deleteAllWithReporting(collectionUrl, token)
+			const outcome = yield* client.deleteAll(endpoint)
+			if (outcome.deleted === 0 && outcome.skipped.length === 0) {
+				yield* Console.log(messages.deleteAllNoRecords)
+			} else {
+				yield* Console.log(
+					messages.deleteAllSummary(outcome.deleted, outcome.skipped.length)
+				)
+				if (outcome.skipped.length > 0) {
+					yield* Console.log(messages.deleteAllSkippedList(outcome.skipped))
+				}
+			}
 			return
 		}
 
 		if (method === "DELETE_BY_ID") {
-			const id = yield* askLineNonEmpty(messages.deleteByIdPrompt)
-			const collectionUrl = `${baseUrl}/${apiPath}/${endpoint}`
-			yield* Console.log(messages.deleteByIdStarting(collectionUrl, id))
-			yield* deleteByIdWithReporting(collectionUrl, token, id)
+			const id = yield* prompter.askLineNonEmpty(messages.deleteByIdPrompt)
+			yield* client.deleteById(endpoint, id)
 			return
 		}
 
-		const postUrl = `${baseUrl}/${apiPath}/${endpoint}`
-		const rawBody = yield* askLineJson(messages.bodyPrompt)
+		const postBody = yield* resolvePostBody(prompter, bodyFile)
 
-		const parsedBody = yield* Effect.try({
-			try: () => toJson(rawBody),
-			catch: (error) =>
-				new CliError({ message: `Invalid JSON body: ${String(error)}` })
-		})
-
-		if (Array.isArray(parsedBody)) {
-			const allObjects = parsedBody.every(
-				(item) =>
-					typeof item === "object" && item !== null && !Array.isArray(item)
-			)
-			if (!allObjects) {
-				return yield* Effect.fail(
-					new CliError({
-						message: "Array body: each element must be a plain JSON object"
-					})
+		if (postBody.kind === "batch") {
+			const outcome = yield* client.postBatch(endpoint, postBody.items)
+			if (outcome.failures.length > 0) {
+				yield* Console.log(
+					messages.batchFailureSummary(outcome.failures.length, outcome.total)
 				)
+				yield* Console.log(messages.batchFailureDetails(outcome.failures))
 			}
-			yield* Console.log(messages.batchPosting(parsedBody.length, postUrl))
-			yield* postArraySequentially(postUrl, token, parsedBody)
 			yield* Console.log(messages.postComplete)
 			return
 		}
 
-		yield* Console.log(messages.posting(postUrl))
-		yield* postWithReporting(postUrl, token, parsedBody)
+		yield* client.post(endpoint, postBody.body)
 	}).pipe(
 		Effect.catchTag("CliError", (error) => Console.error(messages.error(error.message)))
 	)
