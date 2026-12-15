@@ -12,18 +12,18 @@ Use this CLI to:
 - Delete one record by id
 - Delete all records from test table with double confirmation
 
-Built with Effect (`@effect/cli`, `@effect/platform-node`).
+Built with Effect v4 (`effect`, `@effect/platform-node`).
 
 ## Prerequisites
 
-- Node.js 20+
-- pnpm 10+
+- Node.js 24 (see `.nvmrc`; Effect v4 requires Node ≥22.19)
+- Yarn 4 (via Corepack; see `packageManager` in `package.json`)
 - Valid API key and base URLs for each environment
 
 ## Install
 
 ```bash
-pnpm install
+yarn install
 ```
 
 ## Configure `.env`
@@ -54,7 +54,7 @@ Optional keys:
 ## Run CLI
 
 ```bash
-pnpm run cli
+yarn run cli
 ```
 
 This builds TypeScript, then runs compiled CLI.
@@ -62,7 +62,7 @@ This builds TypeScript, then runs compiled CLI.
 Wizard shortcut:
 
 ```bash
-pnpm run wizard
+yarn run wizard
 ```
 
 Same flow, starts with interactive prompts.
@@ -120,7 +120,7 @@ Without `--api-version`, only bearer auth header is sent.
 Example:
 
 ```bash
-pnpm run cli -- --env US --method GET --endpoint students --api-version 16
+yarn run cli -- --env US --method GET --endpoint students --api-version 16
 ```
 
 ## Workflow: POST
@@ -165,7 +165,7 @@ CLI sends:
 Example:
 
 ```bash
-pnpm run cli -- --env CA --method DELETE_BY_ID --endpoint students
+yarn run cli -- --env CA --method DELETE_BY_ID --endpoint students
 ```
 
 Then prompt asks for id.
@@ -218,13 +218,13 @@ If auth payload itself is non-empty string, CLI uses it as token.
 Build only:
 
 ```bash
-pnpm run build
+yarn run build
 ```
 
 Run built output directly:
 
 ```bash
-pnpm run start
+yarn run start
 ```
 
 ## Troubleshooting
