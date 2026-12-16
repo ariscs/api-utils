@@ -11,7 +11,8 @@ import {
 	Terminal
 } from "effect"
 
-import { makePrompter, type Prompter } from "../src/prompting.js"
+import { makePrompter } from "../src/prompting.js"
+import type { Prompter } from "../src/types/index.js"
 import type { CliError } from "../src/utils/cli-error.js"
 import { messages } from "../src/utils/messages.js"
 

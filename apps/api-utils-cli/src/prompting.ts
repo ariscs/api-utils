@@ -4,31 +4,15 @@ import {
 	Console,
 	Duration,
 	Effect,
-	FileSystem,
 	Option,
-	Path,
 	Terminal
 } from "effect"
 import { Prompt } from "effect/cli"
 
+import type { Prompter } from "./types/index.js"
 import { CliError } from "./utils/cli-error.js"
 import { toJson, type JsonValue } from "./utils/json.js"
 import { messages } from "./utils/messages.js"
-
-export interface Prompter {
-	readonly runSelect: <A>(
-		prompt: Prompt.Prompt<A>
-	) => Effect.Effect<A, CliError, FileSystem.FileSystem | Path.Path>
-	readonly askLineNonEmpty: (
-		question: string
-	) => Effect.Effect<string, CliError>
-	readonly askJsonValue: (
-		question: string
-	) => Effect.Effect<JsonValue, CliError>
-	readonly askForConfirmation: (
-		question: string
-	) => Effect.Effect<boolean, CliError>
-}
 
 // Reads go through the Terminal service (provided by NodeServices.layer at
 // bootstrap) so stdin has a single owner alongside the CLI Prompt machinery.

@@ -1,18 +1,7 @@
 import { Effect, FileSystem } from "effect"
 
+import type { Configuration, TargetEnvironment } from "./types/index.js"
 import { CliError } from "./utils/cli-error.js"
-
-export type TargetEnvironment = "CA" | "US" | "EU"
-
-/**
- * The validated settings for one target Environment.
- */
-export interface Configuration {
-	readonly baseUrl: string
-	readonly authPath: string
-	readonly apiPath: string
-	readonly key: string
-}
 
 const parseDotEnv = (content: string): Record<string, string> => {
 	const values: Record<string, string> = {}

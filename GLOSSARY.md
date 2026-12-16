@@ -8,6 +8,10 @@ A command-line tool for authenticated API calls against one target **Environment
 The command-line application that performs authenticated API calls against one **Environment** at a time.
 _Avoid_: Effect API CLI, effect-api-cli, effect-scripts
 
+**Method**:
+The operation **ApiUtilsCli** performs in one invocation, selected as GET, POST, POST_DETAIL_TABLE, DELETE_ALL, or DELETE_BY_ID.
+_Avoid_: HTTP method, action, operation
+
 **API client**:
 The module that conducts all HTTP conversations with one **Environment**, including authentication.
 _Avoid_: http utils, HTTP operations module

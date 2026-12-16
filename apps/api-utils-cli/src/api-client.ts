@@ -1,71 +1,19 @@
 import { Console, Effect, Option, Ref, Result } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
+import type {
+	ApiClient,
+	ApiClientConfig,
+	BatchPostFailure,
+	SkippedRecord
+} from "./types/index.js"
 import { CliError } from "./utils/cli-error.js"
 import { type JsonObject, type JsonValue } from "./utils/json.js"
 import { messages } from "./utils/messages.js"
 
-export interface ApiClientConfig {
-	readonly baseUrl: string
-	readonly authPath: string
-	readonly apiPath: string
-	readonly key: string
-}
-
-export interface ApiClient {
-	readonly authenticate: Effect.Effect<void, CliError>
-	readonly get: (
-		endpoint: string,
-		version: Option.Option<string>
-	) => Effect.Effect<void, CliError>
-	readonly getByCriteria: (
-		endpoint: string,
-		criteria: JsonObject,
-		version: Option.Option<string>
-	) => Effect.Effect<ReadonlyArray<JsonObject>, CliError>
-	readonly post: (
-		endpoint: string,
-		body: JsonValue
-	) => Effect.Effect<void, CliError>
-	readonly postBatch: (
-		endpoint: string,
-		items: ReadonlyArray<JsonValue>
-	) => Effect.Effect<BatchPostOutcome, CliError>
-	readonly deleteById: (
-		endpoint: string,
-		id: string
-	) => Effect.Effect<void, CliError>
-	readonly deleteAll: (
-		endpoint: string
-	) => Effect.Effect<DeleteAllOutcome, CliError>
-}
-
-export interface BatchPostOutcome {
-	readonly failures: ReadonlyArray<BatchPostFailure>
-	readonly total: number
-}
-
-export type SkippedRecord = Record<string, unknown> & {
-	readonly reason: string
-	readonly response?: unknown
-}
-
-export interface DeleteAllOutcome {
-	readonly deleted: number
-	readonly skipped: ReadonlyArray<SkippedRecord>
-}
-
 type DeleteCandidate = {
 	readonly id: string
 	readonly record: Record<string, unknown>
-}
-
-export interface BatchPostFailure {
-	readonly index: number
-	readonly status: number
-	readonly identifier: string
-	readonly item: JsonValue
-	readonly responseBody: unknown
 }
 
 const normalizePathPart = (value: string) => value.replace(/^\/+|\/+$/g, "")

@@ -6,7 +6,8 @@ import { describe, test } from "vitest"
 import { Cause, Effect, Exit, Option } from "effect"
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 
-import { loadConfig, type TargetEnvironment } from "../src/config.js"
+import { loadConfig } from "../src/config.js"
+import type { TargetEnvironment } from "../src/types/index.js"
 import type { CliError } from "../src/utils/cli-error.js"
 
 const writeEnv = async (content: string): Promise<string> => {

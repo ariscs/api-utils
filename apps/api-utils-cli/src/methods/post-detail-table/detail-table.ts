@@ -1,15 +1,12 @@
-import type { JsonObject, JsonValue } from "./utils/json.js"
-
-export type DetailCriteria = JsonObject
-
-export interface MatchMapping {
-	readonly detailField: string
-	readonly headerField: string
-}
-
-export type MatchMappingParse =
-	| { readonly kind: "ok"; readonly mappings: ReadonlyArray<MatchMapping> }
-	| { readonly kind: "invalid"; readonly reason: string }
+import type {
+	CriteriaBuild,
+	DetailCriteria,
+	DetailResolutionFailure,
+	DetailTableResolution,
+	MatchMapping,
+	MatchMappingParse
+} from "../../types/index.js"
+import type { JsonObject, JsonValue } from "../../utils/json.js"
 
 export const sanitizeFieldName = (raw: string): string | null => {
 	const trimmed = raw.trim()
@@ -103,10 +100,6 @@ export const parseMatchMappings = (raw: string): MatchMappingParse => {
 	return { kind: "ok", mappings }
 }
 
-export type CriteriaBuild =
-	| { readonly kind: "ok"; readonly criteria: DetailCriteria; readonly key: string }
-	| { readonly kind: "ineligible"; readonly reason: string }
-
 const isScalar = (
 	value: JsonValue | undefined
 ): value is string | number | boolean =>
@@ -147,19 +140,6 @@ const usableHeaderId = (record: JsonObject): string | number | null => {
 	if (typeof id === "string" && id.length > 0) return id
 	if (typeof id === "number") return id
 	return null
-}
-
-export interface DetailResolutionFailure {
-	readonly index: number
-	readonly detail: JsonObject
-	readonly reason: string
-	readonly criteria?: DetailCriteria
-	readonly candidateIds?: ReadonlyArray<JsonValue>
-}
-
-export interface DetailTableResolution {
-	readonly completed: ReadonlyArray<JsonObject>
-	readonly failures: ReadonlyArray<DetailResolutionFailure>
 }
 
 const failure = (

@@ -6,11 +6,13 @@ import {
 	matchesCriteria,
 	parseMatchMappings,
 	resolveDetailTable,
-	sanitizeFieldName,
-	type DetailCriteria,
-	type MatchMapping
-} from "../src/detail-table.js"
-import type { JsonObject, JsonValue } from "../src/utils/json.js"
+	sanitizeFieldName
+} from "../../../src/methods/post-detail-table/detail-table.js"
+import type {
+	DetailCriteria,
+	MatchMapping
+} from "../../../src/types/index.js"
+import type { JsonObject, JsonValue } from "../../../src/utils/json.js"
 
 const MATCH_MAPPINGS: ReadonlyArray<MatchMapping> = [
 	{ detailField: "termCode", headerField: "termCode" },

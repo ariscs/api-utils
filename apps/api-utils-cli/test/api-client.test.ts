@@ -3,11 +3,8 @@ import { describe, test } from "vitest"
 import { Cause, Console, Effect, Exit, Option } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
-import {
-	makeApiClient,
-	type ApiClient,
-	type ApiClientConfig
-} from "../src/api-client.js"
+import { makeApiClient } from "../src/api-client.js"
+import type { ApiClient, ApiClientConfig } from "../src/types/index.js"
 import type { CliError } from "../src/utils/cli-error.js"
 
 interface RecordedRequest {
