@@ -1,30 +1,17 @@
 {
 	"name": "effect-scripts",
-	"version": "1.0.0",
-	"description": "",
-	"main": "dist/index.js",
+	"private": true,
+	"packageManager": "yarn@4.18.0",
+	"workspaces": [
+		"apps/*"
+	],
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"start": "node dist/index.js",
-		"cli": "yarn run build && yarn run start",
-		"wizard": "yarn run build && yarn node dist/index.js --wizard",
-		"test": "vitest run",
-		"test:watch": "vitest",
-		"typecheck": "tsc -p tsconfig.test.json --noEmit"
-	},
-	"keywords": [],
-	"author": "",
-	"license": "ISC",
-	"devDependencies": {
-		"@types/node": "^24.6.1",
-		"typescript": "^6.0.2",
-		"vite": "^8.4.3",
-		"vitest": "^5.1.2"
-	},
-	"dependencies": {
-		"@effect/platform-node": "^4.2.1",
-		"effect": "^4.2.1"
-	},
-	"type": "module",
-	"packageManager": "yarn@4.18.0"
+		"build": "yarn workspace api-utils-cli run build",
+		"start": "yarn workspace api-utils-cli run start",
+		"cli": "yarn workspace api-utils-cli run cli",
+		"wizard": "yarn workspace api-utils-cli run wizard",
+		"test": "yarn workspace api-utils-cli run test",
+		"test:watch": "yarn workspace api-utils-cli run test:watch",
+		"typecheck": "yarn workspace api-utils-cli run typecheck"
+	}
 }

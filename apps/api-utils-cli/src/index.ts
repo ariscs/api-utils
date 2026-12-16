@@ -82,7 +82,7 @@ const apiVersionOption = Flag.String("api-version").pipe(
 // ---------------------------------------------------------------------------
 
 const command = Command.make(
-	"effect-api-cli",
+	"api-utils-cli",
 	{
 		env: envOption,
 		endpoint: endpointOption,

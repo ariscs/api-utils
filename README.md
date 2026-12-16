@@ -1,4 +1,4 @@
-## Effect API CLI User Guide
+## ApiUtilsCli User Guide
 
 Command-line tool for authenticated API calls across CA, US, EU environments.
 
@@ -15,6 +15,10 @@ Use this CLI to:
 
 Built with Effect v4 (`effect`, `@effect/platform-node`).
 
+## Workspace
+
+This repo is a Yarn workspaces monorepo. The only application for now is `apps/api-utils-cli` (`api-utils-cli`); a documentation site app is planned for later. Root scripts delegate to that workspace.
+
 ## Prerequisites
 
 - Node.js 24 (see `.nvmrc`; Effect v4 requires Node ≥22.19)
@@ -29,7 +33,7 @@ yarn install
 
 ## Configure `.env`
 
-Create `.env` at project root:
+Create `.env` in the app folder, `apps/api-utils-cli/.env`:
 
 ```env
 CA=https://your-ca-base-url
@@ -70,11 +74,13 @@ Same flow, starts with interactive prompts.
 
 ## Command Options
 
-Executable command name: `effect-api-cli`
+Executable command name: `api-utils-cli`
 
 ```bash
-node dist/index.js --env <CA|US|EU> --method <GET|POST|POST_DETAIL_TABLE|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>] [--body-file <path>] [--header-endpoint <path>] [--match-mappings <mappings>] [--header-reference-field <field>] [--report-file <path>]
+node apps/api-utils-cli/dist/index.js --env <CA|US|EU> --method <GET|POST|POST_DETAIL_TABLE|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>] [--body-file <path>] [--header-endpoint <path>] [--match-mappings <mappings>] [--header-reference-field <field>] [--report-file <path>]
 ```
+
+When run via the root `yarn run cli` scripts, relative paths (`.env`, `--body-file`, `--report-file`) resolve against the app folder, `apps/api-utils-cli/`. A direct `node` invocation resolves relative paths against your current directory.
 
 Options:
 
@@ -126,7 +132,7 @@ Without `--api-version`, only bearer auth header is sent.
 Example:
 
 ```bash
-yarn run cli -- --env US --method GET --endpoint students --api-version 16
+yarn run cli --env US --method GET --endpoint students --api-version 16
 ```
 
 ## Workflow: POST
@@ -152,7 +158,7 @@ Batch mode prints per-item status plus failure summary with identifiers (`id`, `
 The prompt reads a **single line** only, so it suits small one-line bodies. A multi-line/pretty-printed paste is consumed line by line and will not parse — use `--body-file` for those.
 
 ```bash
-yarn run cli -- --env CA --method POST --endpoint students
+yarn run cli --env CA --method POST --endpoint students
 ```
 
 Then paste one line at the `🧾 POST body` prompt, e.g.:
@@ -165,7 +171,7 @@ Invalid JSON at the prompt re-asks; an array containing a non-object fails immed
 
 ### POST body from a file (`--body-file`)
 
-Recommended for large or formatted payloads. The file may span many lines; it is read after authentication and before any `POST` is sent. Paths are relative to the directory you run the command from.
+Recommended for large or formatted payloads. The file may span many lines; it is read after authentication and before any `POST` is sent. Paths are relative to the app folder (`apps/api-utils-cli/`) when run via the root `yarn run cli` scripts.
 
 Sample single-object file, `payload.json`:
 
@@ -177,7 +183,7 @@ Sample single-object file, `payload.json`:
 ```
 
 ```bash
-yarn run cli -- --env CA --method POST --endpoint students --body-file ./payload.json
+yarn run cli --env CA --method POST --endpoint students --body-file ./payload.json
 ```
 
 Sample batch file, `payload.json`:
@@ -190,7 +196,7 @@ Sample batch file, `payload.json`:
 ```
 
 ```bash
-yarn run cli -- --env CA --method POST --endpoint students --body-file ./payload.json
+yarn run cli --env CA --method POST --endpoint students --body-file ./payload.json
 ```
 
 Notes:
@@ -256,7 +262,7 @@ The header table returns records like (other flag fields trimmed):
 ```
 
 ```bash
-yarn run cli -- --env CA --method POST_DETAIL_TABLE --endpoint <detail-endpoint> --header-endpoint <header-endpoint> --match-mappings 'xregccrdMajrCode=xregccrhMajrCode,xregccrdProgram=xregccrhProgram' --header-reference-field xregccrdHeaderId --body-file ./body.json
+yarn run cli --env CA --method POST_DETAIL_TABLE --endpoint <detail-endpoint> --header-endpoint <header-endpoint> --match-mappings 'xregccrdMajrCode=xregccrhMajrCode,xregccrdProgram=xregccrhProgram' --header-reference-field xregccrdHeaderId --body-file ./body.json
 ```
 
 **Shell quoting:** the single quotes around the `--match-mappings` value above are shell syntax — they keep the commas in one argument and are not part of the value the CLI receives. At the interactive prompt, enter the pairs with no surrounding quotes: `xregccrdMajrCode=xregccrhMajrCode,xregccrdProgram=xregccrhProgram`. (Quotes typed around the whole value or an entry by mistake are stripped; unbalanced quotes are invalid.)
@@ -305,7 +311,7 @@ CLI sends:
 Example:
 
 ```bash
-yarn run cli -- --env CA --method DELETE_BY_ID --endpoint students
+yarn run cli --env CA --method DELETE_BY_ID --endpoint students
 ```
 
 Then prompt asks for id.
@@ -388,7 +394,7 @@ yarn run typecheck
 
 `Unable to read .env file`:
 
-- Confirm `.env` exists at project root.
+- Confirm `.env` exists at `apps/api-utils-cli/.env`.
 
 `No URL defined for environment`:
 
@@ -410,7 +416,7 @@ Auth fails with status code:
 
 `Unable to read body file "<path>"`:
 
-- Confirm the path exists and is readable; relative paths resolve against the directory you run the command from.
+- Confirm the path exists and is readable; relative paths resolve against the app folder (`apps/api-utils-cli/`) when run via the root `yarn run cli` scripts.
 
 `Invalid JSON in body file "<path>"`:
 

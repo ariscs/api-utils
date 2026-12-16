@@ -1,8 +1,12 @@
-# Effect API CLI
+# ApiUtilsCli
 
 A command-line tool for authenticated API calls against one target **Environment** at a time.
 
 ## Language
+
+**ApiUtilsCli**:
+The command-line application that performs authenticated API calls against one **Environment** at a time.
+_Avoid_: Effect API CLI, effect-api-cli, effect-scripts
 
 **API client**:
 The module that conducts all HTTP conversations with one **Environment**, including authentication.

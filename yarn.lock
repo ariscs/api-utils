@@ -267,6 +267,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"api-utils-cli@workspace:apps/api-utils-cli":
+  version: 0.0.0-use.local
+  resolution: "api-utils-cli@workspace:apps/api-utils-cli"
+  dependencies:
+    "@effect/platform-node": "npm:^4.2.1"
+    "@types/node": "npm:^24.6.1"
+    effect: "npm:^4.2.1"
+    typescript: "npm:^6.0.2"
+    vite: "npm:^8.4.3"
+    vitest: "npm:^5.1.2"
+  languageName: unknown
+  linkType: soft
+
 "assertion-error@npm:^2.0.1":
   version: 2.0.1
   resolution: "assertion-error@npm:2.0.1"
@@ -291,13 +304,6 @@ __metadata:
 "effect-scripts@workspace:.":
   version: 0.0.0-use.local
   resolution: "effect-scripts@workspace:."
-  dependencies:
-    "@effect/platform-node": "npm:^4.2.1"
-    "@types/node": "npm:^24.6.1"
-    effect: "npm:^4.2.1"
-    typescript: "npm:^6.0.2"
-    vite: "npm:^8.4.3"
-    vitest: "npm:^5.1.2"
   languageName: unknown
   linkType: soft
 
