@@ -4,6 +4,8 @@ import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://ariscs.github.io/api-utils',
+	base: 'api-utils',
 	integrations: [
 		starlight({
 			title: 'My Docs',
