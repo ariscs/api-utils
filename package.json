@@ -6,12 +6,14 @@
 		"apps/*"
 	],
 	"scripts": {
-		"build": "yarn workspace api-utils-cli run build",
-		"start": "yarn workspace api-utils-cli run start",
+		"build:cli": "yarn workspace api-utils-cli run build",
+		"start:cli": "yarn workspace api-utils-cli run start",
 		"cli": "yarn workspace api-utils-cli run cli",
 		"wizard": "yarn workspace api-utils-cli run wizard",
 		"test": "yarn workspace api-utils-cli run test",
 		"test:watch": "yarn workspace api-utils-cli run test:watch",
-		"typecheck": "yarn workspace api-utils-cli run typecheck"
+		"typecheck": "yarn workspace api-utils-cli run typecheck",
+		"start:docs": "yarn workspace api-utils-docs run start",
+		"build:docs": "yarn workspace api-utils-docs run build"
 	}
 }
