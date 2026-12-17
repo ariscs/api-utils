@@ -5,6 +5,8 @@ import type {
 	ApiClient,
 	ApiClientConfig,
 	BatchPostFailure,
+	BatchPutFailure,
+	BatchPutOutcome,
 	SkippedRecord
 } from "./types/index.js"
 import { CliError } from "./utils/cli-error.js"
@@ -76,6 +78,20 @@ const extractRecordObjects = (body: unknown): ReadonlyArray<JsonObject> => {
 		}
 	}
 	return []
+}
+
+const usableId = (item: JsonValue): string | null => {
+	if (!isPlainRecord(item)) {
+		return null
+	}
+	const id = (item as Record<string, unknown>)["id"]
+	if (typeof id === "string" && id.length > 0) {
+		return id
+	}
+	if (typeof id === "number") {
+		return String(id)
+	}
+	return null
 }
 
 const extractDeleteCandidates = (body: unknown): ReadonlyArray<DeleteCandidate> => {
@@ -288,6 +304,25 @@ export const makeApiClient = (
 				return result
 			})
 
+		const doPut = (url: string, token: string, body: JsonValue) =>
+			Effect.gen(function* () {
+				const requestFor = (requestToken: string) =>
+					HttpClientRequest.make("PUT")(url, {
+						headers: {
+							...bearer(requestToken),
+							accept: "application/json",
+							"content-type": "application/json"
+						}
+					}).pipe(HttpClientRequest.bodyJsonUnsafe(body))
+				let result = yield* requestJson(url, requestFor(token))
+				if (result.status === 401) {
+					yield* authenticate
+					const freshToken = yield* requireToken()
+					result = yield* requestJson(url, requestFor(freshToken))
+				}
+				return result
+			})
+
 		const post: ApiClient["post"] = (endpoint, body) =>
 			Effect.gen(function* () {
 				const url = yield* collectionUrl(endpoint)
@@ -327,6 +362,75 @@ export const makeApiClient = (
 				}
 
 				return { failures, total: items.length }
+			})
+
+		const put: ApiClient["put"] = (endpoint, body) =>
+			Effect.gen(function* () {
+				const collection = yield* collectionUrl(endpoint)
+				const token = yield* requireToken()
+				const id = usableId(body)
+				if (id === null) {
+					return yield* Effect.fail(
+						new CliError({
+							message:
+								'PUT body must be a JSON object with a usable "id" field'
+						})
+					)
+				}
+				const url = `${collection}/${encodeURIComponent(id)}`
+				yield* Console.log(messages.putting(url))
+				const result = yield* doPut(url, token, body)
+				yield* Console.log(messages.putReport(url, result.status, result.body))
+			})
+
+		const putBatch: ApiClient["putBatch"] = (endpoint, items) =>
+			Effect.gen(function* () {
+				const collection = yield* collectionUrl(endpoint)
+				yield* Console.log(messages.batchPutting(items.length, collection))
+
+				const failures: Array<BatchPutFailure> = []
+
+				for (const [index, item] of items.entries()) {
+					const token = yield* requireToken()
+					const id = usableId(item)
+					if (id === null) {
+						failures.push({
+							index: index + 1,
+							status: 0,
+							identifier: extractRecordIdentifier(item),
+							item,
+							responseBody: null,
+							reason: "no usable id"
+						})
+						yield* Console.log(
+							messages.batchItemSkipped(index + 1, items.length, "no usable id")
+						)
+						continue
+					}
+
+					const url = `${collection}/${encodeURIComponent(id)}`
+					const result = yield* doPut(url, token, item)
+					yield* Console.log(messages.putReport(url, result.status, result.body))
+
+					if (!result.ok) {
+						failures.push({
+							index: index + 1,
+							status: result.status,
+							identifier: extractRecordIdentifier(item),
+							item,
+							responseBody: result.body
+						})
+						yield* Console.log(
+							messages.batchItemFailed(index + 1, items.length, result.status)
+						)
+						continue
+					}
+
+					yield* Console.log(messages.batchItemDone(index + 1, items.length))
+				}
+
+				const outcome: BatchPutOutcome = { failures, total: items.length }
+				return outcome
 			})
 
 		const deleteById: ApiClient["deleteById"] = (endpoint, id) =>
@@ -423,5 +527,15 @@ export const makeApiClient = (
 				return { deleted: successful, skipped }
 			})
 
-		return { authenticate, get, getByCriteria, post, postBatch, deleteById, deleteAll }
+		return {
+			authenticate,
+			get,
+			getByCriteria,
+			post,
+			postBatch,
+			put,
+			putBatch,
+			deleteById,
+			deleteAll
+		}
 	})

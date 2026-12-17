@@ -69,6 +69,14 @@ export interface ApiClient {
 		endpoint: string,
 		items: ReadonlyArray<JsonValue>
 	) => Effect.Effect<BatchPostOutcome, CliError>
+	readonly put: (
+		endpoint: string,
+		body: JsonValue
+	) => Effect.Effect<void, CliError>
+	readonly putBatch: (
+		endpoint: string,
+		items: ReadonlyArray<JsonValue>
+	) => Effect.Effect<BatchPutOutcome, CliError>
 	readonly deleteById: (
 		endpoint: string,
 		id: string
@@ -99,6 +107,20 @@ export interface BatchPostFailure {
 	readonly identifier: string
 	readonly item: JsonValue
 	readonly responseBody: unknown
+}
+
+export interface BatchPutOutcome {
+	readonly failures: ReadonlyArray<BatchPutFailure>
+	readonly total: number
+}
+
+export interface BatchPutFailure {
+	readonly index: number
+	readonly status: number
+	readonly identifier: string
+	readonly item: JsonValue
+	readonly responseBody: unknown
+	readonly reason?: string
 }
 
 // functions/run-api-command.ts

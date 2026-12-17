@@ -501,6 +501,188 @@ describe("post", () => {
 	})
 })
 
+describe("put", () => {
+	test("puts a single object to /{endpoint}/{id} with the object unchanged as body", async () => {
+		const { requests, run } = setup(
+			withAuth(() => ({ status: 200, body: { id: 42 } }))
+		)
+
+		await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				yield* client.put("students", { id: 42, name: "New" })
+			})
+		)
+
+		assert.equal(requests[1]?.method, "PUT")
+		assert.equal(requests[1]?.url, "https://example.edu/api/students/42")
+		assert.equal(requests[1]?.headers["accept"], "application/json")
+		assert.equal(requests[1]?.headers["content-type"], "application/json")
+		assert.equal(requests[1]?.headers["authorization"], "Bearer tok-123")
+		assert.deepEqual(JSON.parse(requests[1]?.body ?? ""), {
+			id: 42,
+			name: "New"
+		})
+	})
+
+	test("encodes string ids and accepts numeric 0", async () => {
+		const { requests, run } = setup(withAuth(() => ({ status: 200, body: null })))
+
+		await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				yield* client.put("students", { id: "a/b", name: "Slash" })
+				yield* client.put("students", { id: 0, name: "Zero" })
+			})
+		)
+
+		assert.equal(requests[1]?.url, "https://example.edu/api/students/a%2Fb")
+		assert.equal(requests[2]?.url, "https://example.edu/api/students/0")
+	})
+
+	test("fails before sending when the single body has no usable id", async () => {
+		for (const body of [{ name: "NoId" }, "scalar"] as const) {
+			const { requests, runExit } = setup(
+				withAuth(() => ({ status: 200, body: null }))
+			)
+			const exit = await runExit((client) =>
+				Effect.gen(function* () {
+					yield* client.authenticate
+					return yield* client.put("students", body)
+				})
+			)
+			assert.equal(
+				failureMessage(exit),
+				'PUT body must be a JSON object with a usable "id" field'
+			)
+			assert.equal(requests.length, 1, "only the auth request was sent")
+		}
+	})
+
+	test("putBatch PUTs each item to its own id URL in order and continues past failures", async () => {
+		const { requests, run } = setup(
+			withAuth((request) => {
+				const body = JSON.parse(request.body ?? "{}") as { id?: number }
+				return body.id === 2
+					? { status: 500, body: { error: "boom" } }
+					: { status: 200, body: { id: body.id } }
+			})
+		)
+
+		const outcome = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.putBatch("students", [{ id: 1 }, { id: 2 }, { id: 3 }])
+			})
+		)
+
+		const puts = requests.filter((r) => r.method === "PUT")
+		assert.deepEqual(
+			puts.map((r) => r.url),
+			[
+				"https://example.edu/api/students/1",
+				"https://example.edu/api/students/2",
+				"https://example.edu/api/students/3"
+			]
+		)
+		assert.equal(outcome.total, 3)
+		assert.equal(outcome.failures.length, 1)
+		assert.equal(outcome.failures[0]?.index, 2)
+		assert.equal(outcome.failures[0]?.status, 500)
+		assert.equal(outcome.failures[0]?.identifier, "id=2")
+		assert.equal(outcome.failures[0]?.reason, undefined)
+	})
+
+	test("putBatch skips items with no usable id, reports them, and sends no request for them", async () => {
+		const { requests, logs, run } = setup(
+			withAuth(() => ({ status: 200, body: null }))
+		)
+
+		const outcome = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.putBatch("students", [
+					{ id: 1 },
+					{ name: "x" },
+					{ id: "" },
+					{ id: 2 }
+				])
+			})
+		)
+
+		const puts = requests.filter((r) => r.method === "PUT")
+		assert.deepEqual(
+			puts.map((r) => r.url),
+			[
+				"https://example.edu/api/students/1",
+				"https://example.edu/api/students/2"
+			]
+		)
+		assert.equal(outcome.total, 4)
+		assert.equal(outcome.failures.length, 2)
+		assert.deepEqual(
+			outcome.failures.map((f) => f.index),
+			[2, 3]
+		)
+		for (const failure of outcome.failures) {
+			assert.equal(failure.status, 0)
+			assert.equal(failure.responseBody, null)
+			assert.equal(failure.reason, "no usable id")
+		}
+		// Identifier comes from extractRecordIdentifier (first of id/guid/code/name/
+		// externalId): {name:"x"} -> "name=x"; empty-string id is still id-like -> "id=".
+		assert.equal(outcome.failures[0]?.identifier, "name=x")
+		assert.equal(outcome.failures[1]?.identifier, "id=")
+		assert.ok(
+			logs.some((line) => line.includes("Skipped: no usable id")),
+			"skip logged"
+		)
+	})
+
+	test("putBatch re-authenticates and retries an item once after a 401, later items use the fresh token", async () => {
+		let authCount = 0
+		const { requests, run } = setup((request) => {
+			if (request.url.includes("?expirationMinutes=10")) {
+				authCount++
+				return { status: 200, body: { token: `tok-${authCount}` } }
+			}
+			return request.headers["authorization"] === "Bearer tok-1"
+				? { status: 401, body: { error: "expired" } }
+				: { status: 200, body: null }
+		})
+
+		const outcome = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.putBatch("students", [{ id: 1 }, { id: 2 }])
+			})
+		)
+
+		const puts = requests.filter((r) => r.method === "PUT")
+		assert.equal(outcome.total, 2)
+		assert.deepEqual(outcome.failures, [])
+		assert.equal(authCount, 2)
+		assert.deepEqual(
+			puts.map((r) => r.headers["authorization"]),
+			["Bearer tok-1", "Bearer tok-2", "Bearer tok-2"]
+		)
+	})
+
+	test("empty batch sends nothing and returns an empty outcome", async () => {
+		const { requests, run } = setup(withAuth(() => ({ status: 200, body: null })))
+
+		const outcome = await run((client) =>
+			Effect.gen(function* () {
+				yield* client.authenticate
+				return yield* client.putBatch("students", [])
+			})
+		)
+
+		assert.deepEqual(outcome, { failures: [], total: 0 })
+		assert.equal(requests.filter((r) => r.method === "PUT").length, 0)
+	})
+})
+
 describe("deleteById", () => {
 	test("deletes with an encoded id", async () => {
 		const { requests, run } = setup(withAuth(() => ({ status: 204 })))

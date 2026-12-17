@@ -28,6 +28,17 @@ export const messages = {
 	batchPosting: (count: number, url: string) =>
 		`📦 Batch posting ${count} item(s) to ${url}...`,
 	postComplete: "\n✅ All POST operations finished.",
+	putBodyPrompt: "🧾 PUT body (valid JSON): ",
+	putting: (url: string) => `📤 Putting to ${url}...`,
+	putReport: (url: string, status: number, body: unknown) =>
+		`\n📤 PUT ${url}\nStatus: ${status}\n${JSON.stringify(body, null, 2)}`,
+	batchPutting: (count: number, url: string) =>
+		`\n📦 Batch putting ${count} item(s) to ${url}...`,
+	putComplete: "\n✅ All PUT operations finished.",
+	batchPutFailureSummary: (failed: number, total: number) =>
+		`\n⚠️ Batch PUT finished with ${failed} failed record(s) out of ${total}.`,
+	batchItemSkipped: (index: number, total: number, reason: string) =>
+		`⚠️ [${index}/${total}] Skipped: ${reason}`,
 	deleteAllNoRecords: "ℹ️ No records with an id field were found to delete.",
 	deleteAllProgress: (index: number, total: number, id: string) =>
 		`🗑️  [${index}/${total}] DELETE ${id}`,
