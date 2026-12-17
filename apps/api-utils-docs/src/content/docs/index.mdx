@@ -1,40 +1,46 @@
 ---
-title: Welcome to Starlight
-description: Get started building your docs site with Starlight.
-template: splash # Remove or comment out this line to display the site sidebar on this page.
+title: ApiUtilsCli
+description: A command-line tool for authenticated API calls against one target Environment at a time.
+template: splash
 hero:
-  tagline: Congrats on setting up a new Starlight project!
-  image:
-    file: ../../assets/houston.webp
+  tagline: Authenticated API calls from the command line — one Environment, one Method, one invocation at a time.
   actions:
-    - text: Example Guide
-      link: /guides/example/
+    - text: Getting started
+      link: start-here/getting-started/
       icon: right-arrow
-    - text: Read the Starlight docs
-      link: https://starlight.astro.build
-      icon: external
+    - text: CLI flags reference
+      link: reference/cli/
+      icon: document
       variant: minimal
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-## Next steps
+ApiUtilsCli performs authenticated API calls against one target **Environment**
+(CA, US, or EU) per invocation. You pick a **Method** — `GET`, `POST`, `PUT`,
+`POST_DETAIL_TABLE`, `DELETE_BY_ID`, or `DELETE_ALL` — either with flags or
+through interactive prompts, and it authenticates, makes the call, and prints
+what came back.
 
 <CardGrid stagger>
-	<Card title="Update content" icon="pencil">
-		Edit `src/content/docs/index.mdx` to see this page change.
+	<Card title="Getting started" icon="rocket">
+		Install the workspace, configure `.env`, and make your first call.
+		See [Getting started](start-here/getting-started/).
 	</Card>
-	<Card title="Change page layout" icon="document">
-		Delete `template: splash` in `src/content/docs/index.mdx` to display a
-		sidebar on this page.
+	<Card title="Configuration" icon="setting">
+		The `.env` keys (`CA`, `US`, `EU`, `KEY`, `AUTH`, `API`) and how
+		flags and prompts layer on top. See [Configuration](start-here/configuration/).
 	</Card>
-	<Card title="Add new content" icon="add-document">
-		Add Markdown or MDX files to `src/content/docs` to create new pages.
+	<Card title="POST_DETAIL_TABLE" icon="document">
+		Resolve each Detail against its Header, fill the reference field, then
+		post. See the [POST_DETAIL_TABLE guide](guides/post-detail-table/).
 	</Card>
-	<Card title="Configure your site" icon="setting">
-		Edit your `sidebar` and other config in `astro.config.mjs`.
+	<Card title="CLI flags" icon="open-book">
+		Every flag, alias, built-in, and compatibility guard.
+		See the [CLI flags reference](reference/cli/).
 	</Card>
-	<Card title="Read the docs" icon="open-book">
-		Learn more in [the Starlight Docs](https://starlight.astro.build/).
+	<Card title="Glossary" icon="pencil">
+		Method, Environment, Configuration, Header, Detail, Match mapping — and
+		which synonyms to avoid. See the [Glossary](concepts/glossary/).
 	</Card>
 </CardGrid>

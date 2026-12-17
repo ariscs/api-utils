@@ -9,7 +9,7 @@ The command-line application that performs authenticated API calls against one *
 _Avoid_: Effect API CLI, effect-api-cli, effect-scripts
 
 **Method**:
-The operation **ApiUtilsCli** performs in one invocation, selected as GET, POST, POST_DETAIL_TABLE, DELETE_ALL, or DELETE_BY_ID.
+The operation **ApiUtilsCli** performs in one invocation, selected as GET, POST, PUT, POST_DETAIL_TABLE, DELETE_ALL, or DELETE_BY_ID.
 _Avoid_: HTTP method, action, operation
 
 **API client**:
@@ -39,3 +39,7 @@ _Avoid_: match fields, sort fields, join fields
 **Header reference field**:
 The field on a **Detail** that holds the referenced **Header**'s id.
 _Avoid_: key field
+
+**Miss report**:
+The file `POST_DETAIL_TABLE` writes listing every **Detail** it could not resolve to a **Header**, with the reason it was not posted.
+_Avoid_: failure file, misses file

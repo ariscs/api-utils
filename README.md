@@ -77,7 +77,7 @@ Same flow, starts with interactive prompts.
 Executable command name: `api-utils-cli`
 
 ```bash
-node apps/api-utils-cli/dist/index.js --env <CA|US|EU> --method <GET|POST|POST_DETAIL_TABLE|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>] [--body-file <path>] [--header-endpoint <path>] [--match-mappings <mappings>] [--header-reference-field <field>] [--report-file <path>]
+node apps/api-utils-cli/dist/index.js --env <CA|US|EU> --method <GET|POST|PUT|POST_DETAIL_TABLE|DELETE_BY_ID|DELETE_ALL> [--endpoint <path>] [--api-version <version>] [--body-file <path>] [--header-endpoint <path>] [--match-mappings <mappings>] [--header-reference-field <field>] [--report-file <path>]
 ```
 
 When run via the root `yarn run cli` scripts, relative paths (`.env`, `--body-file`, `--report-file`) resolve against the app folder, `apps/api-utils-cli/`. A direct `node` invocation resolves relative paths against your current directory.
@@ -85,10 +85,10 @@ When run via the root `yarn run cli` scripts, relative paths (`.env`, `--body-fi
 Options:
 
 - `--env`, `-e`: target env (`CA`, `US`, `EU`)
-- `--method`, `-m`: action (`GET`, `POST`, `POST_DETAIL_TABLE`, `DELETE_BY_ID`, `DELETE_ALL`)
+- `--method`, `-m`: action (`GET`, `POST`, `PUT`, `POST_DETAIL_TABLE`, `DELETE_BY_ID`, `DELETE_ALL`)
 - `--endpoint`, `-p`: sub-endpoint after `/api` (or custom `API` value); for `POST_DETAIL_TABLE` this is the detail endpoint rows are posted to
 - `--api-version`, `-V`: optional version used for `GET` vendor media type headers (for `POST_DETAIL_TABLE`, applied to the internal header lookups only)
-- `--body-file`: path to a JSON file used as the `POST` body (POST only for plain POST; without it, the body is prompted for). For `POST_DETAIL_TABLE` the file is mandatory input (prompted path if the flag is missing) and must contain a JSON array
+- `--body-file`: path to a JSON file used as the `POST` or `PUT` body (POST/PUT only for those plain methods; without it, the body is prompted for). For `PUT`, each object's `id` field builds its URL (`/api/{endpoint}/{id}`) For `POST_DETAIL_TABLE` the file is mandatory input (prompted path if the flag is missing) and must contain a JSON array
 - `--header-endpoint`: header table sub-endpoint read by `POST_DETAIL_TABLE` (`POST_DETAIL_TABLE` only)
 - `--match-mappings`: comma-separated `detailField=headerField` pairs used to identify each row's Header; a bare field name means the same name on both sides. One matching pair of surrounding single or double quotes around the whole value, an entry, or any field name is stripped; unbalanced or internal quotes are invalid (`POST_DETAIL_TABLE` only)
 - `--header-reference-field`: Detail field filled with the matched Header's `id` (same quote stripping applies; `POST_DETAIL_TABLE` only)
@@ -201,7 +201,7 @@ yarn run cli --env CA --method POST --endpoint students --body-file ./payload.js
 
 Notes:
 
-- `--body-file` is only supported for POST and POST_DETAIL_TABLE. With any other method the CLI fails before authenticating.
+- `--body-file` is only supported for POST, PUT and POST_DETAIL_TABLE. With any other method the CLI fails before authenticating.
 - File errors are terminal (no fallback to the prompt): fix the file and re-run.
   - Missing/unreadable: `Unable to read body file "<path>": ...`
   - Invalid or empty JSON: `Invalid JSON in body file "<path>": ...`
@@ -423,9 +423,9 @@ Auth fails with status code:
 - Fix the file (strict JSON: double quotes, no trailing commas or comments; empty files count as invalid) and re-run. There is no prompt fallback for file errors.
 - `--body-file` is read after authentication, so auth errors surface before file errors.
 
-`--body-file is only supported for POST and POST_DETAIL_TABLE`:
+`--body-file is only supported for POST, PUT and POST_DETAIL_TABLE`:
 
-- Remove `--body-file`, or use `--method POST` or `--method POST_DETAIL_TABLE`.
+- Remove `--body-file`, or use `--method POST`, `--method PUT`, or `--method POST_DETAIL_TABLE`.
 
 `--header-endpoint is only supported for POST_DETAIL_TABLE` (same shape for `--match-mappings`, `--header-reference-field`, `--report-file`):
 
