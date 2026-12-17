@@ -1,49 +1,73 @@
-# Starlight Starter Kit: Basics
+# api-utils-docs
 
-[![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
+Documentation site for **ApiUtilsCli** (`apps/api-utils-cli`), built with
+Astro + Starlight and deployed to GitHub Pages at
+<https://ariscs.github.io/api-utils> (`site`/`base` in `astro.config.mjs`).
 
-```
-yarn create astro@latest -- --template starlight
-```
+This is a Yarn 4 workspaces member (`apps/*` in the root `package.json`); there
+is no lockfile in this directory — the root `yarn.lock` covers it. Do not run
+npm/pnpm/bun here.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Commands
 
-## 🚀 Project Structure
+Run from the repo root:
 
-Inside of your Astro + Starlight project, you'll see the following folders and files:
+| Command              | Action                                                      |
+| :------------------- | :---------------------------------------------------------- |
+| `yarn install`       | Install all workspace dependencies (from repo root)         |
+| `yarn start:docs`    | Start the Astro dev server (usually `http://localhost:4321`) |
+| `yarn build:docs`    | Build the production site to `./dist/`                      |
 
-```
+Or from this directory (`apps/api-utils-docs`):
+
+| Command        | Action                                            |
+| :------------- | :------------------------------------------------ |
+| `yarn dev`     | Start the Astro dev server                        |
+| `yarn build`   | Build the production site to `./dist/`            |
+| `yarn preview` | Preview the production build locally              |
+| `yarn astro`   | Run Astro CLI commands (e.g. `yarn astro check`)  |
+
+Per this app's `AGENTS.md`, background dev mode is also available:
+`astro dev --background`, managed with `astro dev stop|status|logs`.
+
+## Project structure
+
+```text
 .
+├── astro.config.mjs          # site/base, Starlight title/sidebar/social
 ├── public/
-├── src/
-│   ├── assets/
-│   ├── content/
-│   │   └── docs/
-│   └── content.config.ts
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
+│   └── favicon.svg
+└── src/
+    └── content/
+        └── docs/
+            ├── index.mdx                 # splash landing page
+            ├── start-here/               # getting-started, configuration
+            ├── guides/                   # one page per Method
+            ├── reference/                # CLI flags, match mappings,
+            │                             # output/errors, how it works
+            └── concepts/                 # glossary, troubleshooting
 ```
 
-Starlight looks for `.md` or `.mdx` files in the `src/content/docs/` directory. Each file is exposed as a route based on its file name.
+Starlight routes each `.md`/`.mdx` file under `src/content/docs/` by path;
+the sidebar in `astro.config.mjs` lists pages explicitly by slug — add new
+pages there too.
 
-Images can be added to `src/assets/` and embedded in Markdown with a relative link.
+## Content rules
 
-Static assets, like favicons, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `yarn install`             | Installs dependencies                            |
-| `yarn dev`             | Starts local dev server at `localhost:4321`      |
-| `yarn build`           | Build your production site to `./dist/`          |
-| `yarn preview`         | Preview your build locally, before deploying     |
-| `yarn astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `yarn astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+- Document the **code's actual behavior** (`apps/api-utils-cli/src`), including
+  quirks — known limitations are collected in
+  `src/content/docs/concepts/troubleshooting.md`. If code and docs disagree,
+  the code is the one to re-check (and then fix the docs, or file the fix).
+- Use the domain language from the repo-root `GLOSSARY.md` (**Method**,
+  **Environment**, **Configuration**, **Header**, **Detail**,
+  **Match mapping**, **Header reference field**, **Miss report**). The
+  glossary page in `concepts/` mirrors the root file; edit the root first.
+- Examples use fictional placeholders only
+  (`https://your-ca-base-url.example.invalid`, `KEY=your-api-key`). Never
+  commit real base URLs or keys.
+- Internal links are relative (no leading `/`) so they resolve correctly
+  under the GitHub Pages `base: 'api-utils'` path. They are **URL-relative**
+  to the rendered page (a page at `section/page/` links to a sibling section
+  with `../../other-section/page/` and to a same-section page with
+  `../sibling/`); Astro does not rewrite Markdown relative links. Verify
+  with `yarn build:docs` and a link check over the generated `dist/` HTML.

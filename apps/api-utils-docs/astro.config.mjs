@@ -3,9 +3,14 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
+// `base` is only for the GitHub Pages build; in dev it makes the server
+// live under /api-utils/ and breaks relative links from the banner URL.
+const command = process.argv.slice(2).find((arg) => !arg.startsWith('-'));
+const isDev = command === 'dev';
+
 export default defineConfig({
 	site: 'https://ariscs.github.io/api-utils',
-	base: 'api-utils',
+	...(isDev ? {} : { base: 'api-utils' }),
 	integrations: [
 		starlight({
 			title: 'ApiUtilsCli',
