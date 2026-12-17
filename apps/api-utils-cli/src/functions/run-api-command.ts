@@ -7,6 +7,7 @@ import { runDeleteAll } from "../methods/delete-all/handler.js"
 import { runDeleteById } from "../methods/delete-by-id/handler.js"
 import { runGet } from "../methods/get/handler.js"
 import { runPost } from "../methods/post/handler.js"
+import { runPut } from "../methods/put/handler.js"
 import {
 	resolvePostDetailTableInputs,
 	runPostDetailTable
@@ -33,6 +34,7 @@ const methodPrompt = Prompt.Select({
 	choices: [
 		{ title: "📥 GET  - Retrieve data", value: "GET" as const },
 		{ title: "📤 POST - Send data", value: "POST" as const },
+		{ title: "✏️  PUT  - Update existing data", value: "PUT" as const },
 		{
 			title: "🔗 POST DETAIL TABLE - Fill header reference, then post details",
 			value: "POST_DETAIL_TABLE" as const
@@ -77,11 +79,12 @@ export const runApiCommand = ({
 		if (
 			Option.isSome(bodyFile) &&
 			method !== "POST" &&
+			method !== "PUT" &&
 			method !== "POST_DETAIL_TABLE"
 		) {
 			return yield* Effect.fail(
 				new CliError({
-					message: `--body-file is only supported for POST and POST_DETAIL_TABLE (got ${method})`
+					message: `--body-file is only supported for POST, PUT and POST_DETAIL_TABLE (got ${method})`
 				})
 			)
 		}
@@ -150,6 +153,11 @@ export const runApiCommand = ({
 
 		if (method === "DELETE_BY_ID") {
 			yield* runDeleteById(client, prompter, endpoint)
+			return
+		}
+
+		if (method === "PUT") {
+			yield* runPut(client, prompter, endpoint, bodyFile)
 			return
 		}
 

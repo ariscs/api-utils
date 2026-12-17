@@ -128,6 +128,7 @@ export interface BatchPutFailure {
 export type Method =
 	| "GET"
 	| "POST"
+	| "PUT"
 	| "POST_DETAIL_TABLE"
 	| "DELETE_ALL"
 	| "DELETE_BY_ID"

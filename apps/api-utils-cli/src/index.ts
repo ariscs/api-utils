@@ -24,19 +24,20 @@ const endpointOption = Flag.String("endpoint").pipe(
 const methodOption = Flag.Literals("method", [
 	"GET",
 	"POST",
+	"PUT",
 	"POST_DETAIL_TABLE",
 	"DELETE_ALL",
 	"DELETE_BY_ID"
 ] as const).pipe(
 	Flag.withAlias("m"),
 	Flag.withDescription(
-		"Action to run (GET, POST, POST_DETAIL_TABLE, DELETE_ALL, DELETE_BY_ID)"
+		"Action to run (GET, POST, PUT, POST_DETAIL_TABLE, DELETE_ALL, DELETE_BY_ID)"
 	),
 	Flag.optional
 )
 
 const bodyFileOption = Flag.String("body-file").pipe(
-	Flag.withDescription("Path to JSON file used as the POST body"),
+	Flag.withDescription("Path to JSON file used as the POST or PUT body"),
 	Flag.optional
 )
 
